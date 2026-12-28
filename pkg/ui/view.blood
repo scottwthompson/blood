@@ -590,6 +590,7 @@ priv fn put_id_styled<Msg>(mut v: ui.View<Msg>, id: ui.Id, kind: ui.engine.Kind,
     v.decl.style.push(resolved)
     v.decl.justify.push(ui.Justify.Start)
     v.decl.wrap_gap.push(.None)
+    v.decl.margin_x.push((0.0, 0.0))
     v.decl.min_w.push(0.0)
     v.decl.max_w.push(0.0)
     v.decl.min_h.push(0.0)
@@ -624,6 +625,7 @@ priv fn open_box_id<Msg>(mut v: ui.View<Msg>, id: ui.Id, kind: ui.engine.Kind, g
     v.decl.style.push(slot)
     v.decl.justify.push(b.justify)
     v.decl.wrap_gap.push(.None)
+    v.decl.margin_x.push((0.0, 0.0))
     v.decl.min_w.push(ui.nonneg_f32(b.min_w))
     v.decl.max_w.push(ui.nonneg_f32(b.max_w))
     v.decl.min_h.push(ui.nonneg_f32(b.min_h))
@@ -686,6 +688,17 @@ pub fn View.open_stack_at<Msg>(mut v: ui.View<Msg>, name: str, ix: u64, b: ui.Bo
 pub fn View.open_row<Msg>(mut v: ui.View<Msg>, key: str, b: ui.Box) -> ui.Group {
     let id = scope_id(v).child(key)
     open_box_id(mut v, id, ui.engine.Kind.Row { align: b.align }, b.gap, b)
+}
+
+priv fn signed_margin(value: f32) -> f32 {
+    if value < 0.0 { -ui.nonneg_f32(-value) } else { ui.nonneg_f32(value) }
+}
+
+pub fn View.margin_x<Msg>(mut v: ui.View<Msg>, start: f32, end: f32) {
+    let .Some(node) = last_scoped_node(v) else { return }
+    let ix = node.to_u64()
+    v.decl.margin_x[ix] = (signed_margin(start), signed_margin(end))
+    v.memo_edit(ix)
 }
 
 pub fn View.open_wrap_row<Msg>(mut v: ui.View<Msg>, key: str, b: ui.Box, line_gap: f32) -> ui.Group {
@@ -1118,7 +1131,7 @@ namespace ui.engine
 /// a child writer; leaves `styles` and `palette.buckets` empty and must never be read.
 priv fn decl_empty() -> ui.engine.Decl {
     ui.engine.Decl {
-        id: [], kind: [], w: [], h: [], gap: [], wrap_gap: [], parent: [], end: [], style: []
+        id: [], kind: [], w: [], h: [], gap: [], wrap_gap: [], margin_x: [], parent: [], end: [], style: []
         justify: [], min_w: [], max_w: [], min_h: [], max_h: [], snap: [], pad: []
         msg: [], text_at: [], text_len: [], font: [], bytes: []
         tracks: [], lists: [], shares: [], marks: [], slides: []

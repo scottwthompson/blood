@@ -218,6 +218,7 @@ pub struct Decl {
     h: Vec<ui.Sizing>
     gap: Vec<f32>
     pub wrap_gap: Vec<Option<f32>>
+    pub margin_x: Vec<(f32, f32)>
     parent: Vec<u32>
     end: Vec<u32>
     style: Vec<u32>
@@ -298,6 +299,7 @@ pub fn Decl.new(cap: u64) -> ui.engine.Decl {
         h: Vec.with_capacity<ui.Sizing>(cap)
         gap: Vec.with_capacity<f32>(cap)
         wrap_gap: Vec.with_capacity<Option<f32>>(cap)
+        margin_x: Vec.with_capacity<(f32, f32)>(cap)
         parent: Vec.with_capacity<u32>(cap)
         end: Vec.with_capacity<u32>(cap)
         style: Vec.with_capacity<u32>(cap)
@@ -419,6 +421,7 @@ pub fn Decl.clear(mut d: ui.engine.Decl) {
     d.h.clear()
     d.gap.clear()
     d.wrap_gap.clear()
+    d.margin_x.clear()
     d.parent.clear()
     d.end.clear()
     d.style.clear()

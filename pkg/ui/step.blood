@@ -1386,6 +1386,7 @@ priv fn decl_style_sig(d: ui.engine.Decl) -> u64 {
     h = mix_decl(h, d.live_boxes.len() ^ (d.paints.len() << 32u64))
     h = mix_decl(h, d.paint_texts.len())
     h = mix_decl(h, d.images.len() ^ (d.icons.len() << 32u64))
+    if d.margin_x.len() != n { return mix_decl(h, d.margin_x.len()) }
     if d.wrap_gap.len() != n { return mix_decl(h, d.wrap_gap.len()) }
     if d.style.len() != n || d.justify.len() != n || d.snap.len() != n || d.pad.len() != n
         || d.min_w.len() != n || d.max_w.len() != n || d.min_h.len() != n || d.max_h.len() != n {
@@ -1396,6 +1397,8 @@ priv fn decl_style_sig(d: ui.engine.Decl) -> u64 {
     }
     for i in 0u64..n {
         let p = d.pad[i]
+        let (start, end) = d.margin_x[i]
+        if start != 0.0 || end != 0.0 { h = mix_decl(h, start.to_bits().to_u64() | (end.to_bits().to_u64() << 32u64)) }
         if d.wrap_gap[i] is .Some(gap) { h = mix_decl(h, gap.to_bits().to_u64()) }
         let flags = justify_tag(d.justify[i]) | (if d.snap[i] { 8u64 } else { 0u64 }) | (if p.specified { 16u64 } else { 0u64 })
         h = mix_decl(h, d.style[i].to_u64() | (flags << 32u64))

@@ -139,6 +139,7 @@ priv fn remember_layout_source(mut saved: MemoLayout, src: LayoutSource, d: Decl
         let pr = ui.nonneg_f32(pad.right)
         let pb = ui.nonneg_f32(pad.bottom)
         if !is_exact_64(r.x) || !is_exact_64(r.w) || !is_exact_64(l.nat[i].w)
+            || d.margin_x[i] != (0.0, 0.0)
             || !is_exact_64(pl) || !is_exact_64(pr) || !is_exact_64(gap)
             || ((d.kind[i] is ui.engine.Kind.Row { align: _ }) && !(d.justify[i] is ui.Justify.Start))
             || (d.kind[i] is ui.engine.Kind.Grid { at: _, cols: _ }) {
