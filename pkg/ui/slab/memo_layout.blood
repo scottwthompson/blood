@@ -150,6 +150,7 @@ priv fn remember_layout_source(mut saved: MemoLayout, src: LayoutSource, d: Decl
         if !is_exact_64(r.y) || !is_exact_64(r.h) || !is_exact_64(l.nat[i].h)
             || !is_exact_64(pt) || !is_exact_64(pb) || !is_exact_64(gap) || !is_exact_64(bw)
             || ((d.kind[i] is ui.engine.Kind.Col { align: _ }) && !(d.justify[i] is ui.Justify.Start))
+            || d.wrap_gap[i] is .Some(_)
             || (d.kind[i] is ui.engine.Kind.Row { align: ui.Align.Baseline })
             || (d.kind[i] is ui.engine.Kind.List { at: _ })
             || (d.kind[i] is ui.engine.Kind.Grid { at: _, cols: _ }) {

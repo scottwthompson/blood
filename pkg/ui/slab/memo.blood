@@ -305,6 +305,7 @@ priv fn append_nodes_with(src: Decl, a: MemoStart, parent: u32, msgs: u64, style
     append_tail(src.font, a.nodes, mut dst.font)
     append_tail(src.text_len, a.nodes, mut dst.text_len)
     append_tail(src.justify, a.nodes, mut dst.justify)
+    append_tail(src.wrap_gap, a.nodes, mut dst.wrap_gap)
     append_tail(src.min_w, a.nodes, mut dst.min_w)
     append_tail(src.max_w, a.nodes, mut dst.max_w)
     append_tail(src.min_h, a.nodes, mut dst.min_h)
