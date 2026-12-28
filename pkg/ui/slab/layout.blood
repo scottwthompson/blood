@@ -251,6 +251,12 @@ priv fn pad_of(decl: ui.engine.Decl, i: u64) -> ui.Insets { decl.pad_of(i) }
 priv fn border_w_of(decl: ui.engine.Decl, i: u64) -> f32 { ui.nonneg_f32(decl.styles[decl.style[i].to_u64()].border_w) }
 
 @budget(max_heap_allocs: 0)
+priv fn outer_width(decl: Decl, laid: Laid, i: u64) -> f32 {
+    let (start, end) = decl.margin_x[i]
+    laid.nat[i].w + start + end
+}
+
+@budget(max_heap_allocs: 0)
 priv fn gap_of(decl: ui.engine.Decl, i: u64) -> f32 { ui.nonneg_f32(decl.gap[i]) }
 
 /// Normalized `(min, max)` bounds for node `i` along one axis (`0.0` means unconstrained; `min` wins
@@ -535,7 +541,7 @@ priv fn fit_tracks(
             if j >= end { break () } else {
                 let c = at + k % cols
                 if !(decl.tracks[c] is .Fixed) {
-                    laid.track_w[c] = more(laid.track_w[c], laid.nat[j].w)
+                    laid.track_w[c] = more(laid.track_w[c], outer_width(decl, laid, j))
                 }
                 k = k + 1
                 continue(decl.end[j].to_u64())
@@ -635,7 +641,7 @@ priv fn fit_w<T: ui.engine.TextSystem>(decl: ui.engine.Decl, widths: Vec<ui.Sizi
             let count: u64 = 0
             loop (j: u64 = i + 1) {
                 if j >= end { break () } else {
-                    sum = sum + laid.nat[j].w
+                    sum = sum + outer_width(decl, laid, j)
                     count = count + 1
                     continue(decl.end[j].to_u64())
                 }
@@ -654,7 +660,7 @@ priv fn widest(decl: ui.engine.Decl, i: u64, laid: ui.engine.Laid) -> f32 {
     let w: f32 = 0.0
     loop (j: u64 = i + 1) {
         if j >= end { break () } else {
-            w = more(w, laid.nat[j].w)
+            w = more(w, outer_width(decl, laid, j))
             continue(decl.end[j].to_u64())
         }
     }
@@ -704,10 +710,10 @@ priv fn line_end(decl: Decl, laid: Laid, i: u64, first: u64, room: f32) -> u64 {
     let end = decl.end[i].to_u64()
     if decl.wrap_gap[i] is .None { return end }
     let gap = gap_of(decl, i)
-    let used = laid.nat[first].w
+    let used = outer_width(decl, laid, first)
     loop (j: u64 = decl.end[first].to_u64()) {
         if j >= end { break end }
-        used += gap + laid.nat[j].w
+        used += gap + outer_width(decl, laid, j)
         if used > room { break j }
         continue(decl.end[j].to_u64())
     }
@@ -737,6 +743,7 @@ priv fn grow_w<T: ui.engine.TextSystem>(decl: ui.engine.Decl, widths: Vec<ui.Siz
         ui.engine.Kind.Row { align: _ } => loop (first: u64 = i + 1) {
             if first >= end { break }
             let limit = line_end(decl, laid, i, first, inner_w)
+            let margin_total: f32 = 0.0
             let fixed_total: f32 = 0.0
             let hug_wanted: f32 = 0.0
             let hug_min_total: f64 = 0.0
@@ -748,6 +755,8 @@ priv fn grow_w<T: ui.engine.TextSystem>(decl: ui.engine.Decl, widths: Vec<ui.Siz
             let count: u64 = 0
             loop (j: u64 = first) {
                 if j >= limit { break () } else {
+                    let (before, after) = decl.margin_x[j]
+                    margin_total += before + after
                     match widths[j] {
                         ui.Sizing.Fill => {
                             let w = laid.nat[j].w
@@ -771,7 +780,7 @@ priv fn grow_w<T: ui.engine.TextSystem>(decl: ui.engine.Decl, widths: Vec<ui.Siz
             }
             let gap = gap_of(decl, i)
             let gap_total = gaps(decl, i, count)
-            let available = ui.nonneg_f32(inner_w - fixed_total - gap_total)
+            let available = ui.nonneg_f32(inner_w - fixed_total - gap_total - margin_total)
             let hugs_fit = unnarrowed || hug_wanted <= available
             let hug_total = if hug_wanted < available { hug_wanted } else { available }
             let hug_cap = if !hugs_fit && hugs > 1 {
@@ -830,10 +839,12 @@ priv fn grow_w<T: ui.engine.TextSystem>(decl: ui.engine.Decl, widths: Vec<ui.Siz
                             }
                         }
                     }
-                    laid.target[j].x = x.to_f32()
+                    let (before, after) = decl.margin_x[j]
+                    let advance = before.to_f64() + w.to_f64() + after.to_f64()
+                    laid.target[j].x = (x + before.to_f64()).to_f32()
                     laid.target[j].w = w
-                    used_children = used_children + w.to_f64()
-                    x = x + w.to_f64() + gap.to_f64()
+                    used_children += advance
+                    x += advance + gap.to_f64()
                     continue(decl.end[j].to_u64())
                 }
             }
@@ -846,8 +857,10 @@ priv fn grow_w<T: ui.engine.TextSystem>(decl: ui.engine.Decl, widths: Vec<ui.Siz
                     let jx = x0.to_f64() + lead
                     loop (j: u64 = first) {
                         if j >= limit { break () }
+                        let (before, after) = decl.margin_x[j]
+                        jx += before.to_f64()
                         laid.target[j].x = jx.to_f32()
-                        jx = jx + laid.target[j].w.to_f64() + step_gap
+                        jx += laid.target[j].w.to_f64() + after.to_f64() + step_gap
                         continue(decl.end[j].to_u64())
                     }
                 }
@@ -885,8 +898,10 @@ priv fn grow_w<T: ui.engine.TextSystem>(decl: ui.engine.Decl, widths: Vec<ui.Siz
                         let c = k % n
                         if c == 0 { x = x0 }
                         let tw = laid.track_w[a + c]
-                        laid.target[j].x = x
-                        laid.target[j].w = clamp_w(decl, j, across_len(widths[j], tw, laid.nat[j].w))
+                        let (before, after) = decl.margin_x[j]
+                        let room = ui.nonneg_f32(tw - before - after)
+                        laid.target[j].x = x + before
+                        laid.target[j].w = clamp_w(decl, j, across_len(widths[j], room, laid.nat[j].w))
                         x = x + tw + gap_of(decl, i)
                         k = k + 1
                         continue(decl.end[j].to_u64())
@@ -932,13 +947,15 @@ priv fn stretch_w(decl: ui.engine.Decl, widths: Vec<ui.Sizing>, i: u64, x0: f32,
     let end = decl.end[i].to_u64()
     loop (j: u64 = i + 1) {
         if j >= end { break () } else {
-            let cw = clamp_w(decl, j, across_len(widths[j], room, laid.nat[j].w))
+            let (before, after) = decl.margin_x[j]
+            let available = ui.nonneg_f32(room - before - after)
+            let cw = clamp_w(decl, j, across_len(widths[j], available, laid.nat[j].w))
             let off = match align {
-                ui.Align.Center => (room - cw) / 2.0
-                ui.Align.End => room - cw
+                ui.Align.Center => (available - cw) / 2.0
+                ui.Align.End => available - cw
                 ui.Align.Start | ui.Align.Baseline => 0.0
             }
-            laid.target[j].x = x0 + off
+            laid.target[j].x = x0 + before + off
             laid.target[j].w = cw
             continue(decl.end[j].to_u64())
         }

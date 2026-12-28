@@ -2131,6 +2131,47 @@ test "cached wrapped rows distribute bounded fill within each line" {
     assert draws == 1u64
 }
 
+test "signed margins change sibling space without shrinking a nested control" {
+    let v = ui.View.new<Msg>(12u64, 300.0, 80.0)
+    v.begin()
+    v.row("root", ui.Box.fill(), |mut v| {
+        v.col("flex", ui.Box.fill(), |mut _v| {})
+        v.col("group", ui.Box.hug().with_align(.Center), |mut v| {
+            v.row("controls", ui.Box.hug(), |mut v| {
+                v.margin_x(0.0, -7.0)
+                v.col("button", ui.Box.fixed(132.0, 20.0), |mut _v| {})
+            })
+        })
+    })
+    let laid = ui.engine.Laid.new(12u64)
+    ui.engine.place(v.decl, 300.0, 80.0, ui.OutlineText {}, mut laid)
+    let root = ui.Id.root().child("root")
+    let group = root.child("group")
+    assert laid.target[node_ix(v.decl, root.child("flex"))].w == 175.0
+    assert laid.target[node_ix(v.decl, group)].w == 125.0
+    let button = laid.target[node_ix(v.decl, group.child("controls").child("button"))]
+    assert button.x == 175.0 && button.w == 132.0
+}
+
+test "signed margins participate in line breaking and justification" {
+    let v = ui.View.new<Msg>(8u64, 100.0, 60.0)
+    v.begin()
+    v.wrap_row("items", ui.Box.row(4.0).with_justify(.End), 8.0, |mut v| {
+        v.col("a", ui.Box.fixed(50.0, 20.0), |mut _v| {})
+        v.margin_x(2.0, -8.0)
+        v.col("b", ui.Box.fixed(50.0, 20.0), |mut _v| {})
+    })
+    let laid = ui.engine.Laid.new(8u64)
+    let root = ui.Id.root().child("items")
+    let a = node_ix(v.decl, root.child("a"))
+    let b = node_ix(v.decl, root.child("b"))
+    ui.engine.place(v.decl, 100.0, 60.0, ui.OutlineText {}, mut laid)
+    assert laid.target[a].x == 4.0
+    assert laid.target[b].x == 50.0
+    ui.engine.place(v.decl, 97.0, 60.0, ui.OutlineText {}, mut laid)
+    assert laid.target[b].x == 47.0 && laid.target[b].y == 28.0
+}
+
 namespace ui.engine
 
 priv fn assert_outline_source(memo: HostMemo, expected: ui.OutlineText) {
