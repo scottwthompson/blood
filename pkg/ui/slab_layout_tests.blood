@@ -2073,6 +2073,64 @@ test "single-row grid stretches Fill cells to its inner height and matches Row b
     assert laid.target[bg].y == laid.target[br].y
 }
 
+test "wrapped rows fit whole children, justify each line and report height after resize" {
+    let v = ui.View.new<Msg>(16u64, 120.0, 200.0)
+    v.begin()
+    v.col("root", ui.Box.fill(), |mut v| {
+        let row = ui.Box.row(10.0).with_pad_all(5.0).with_justify(.SpaceBetween)
+        v.wrap_row("items", row, 7.0, |mut v| {
+            v.col("a", ui.Box.fixed(40.0, 20.0), |mut v| {
+                v.col("nested", ui.Box.fixed(10.0, 10.0), |mut _v| {})
+            })
+            v.col("b", ui.Box.fixed(40.0, 10.0), |mut _v| {})
+            v.col("c", ui.Box.fixed(40.0, 30.0), |mut _v| {})
+        })
+        v.col("after", ui.Box.fixed(10.0, 10.0), |mut _v| {})
+    })
+    let laid = ui.engine.Laid.new(16u64)
+    let root = ui.Id.root().child("root")
+    let items = root.child("items")
+    let b = node_ix(v.decl, items.child("b"))
+    let c = node_ix(v.decl, items.child("c"))
+    let after = node_ix(v.decl, root.child("after"))
+    ui.engine.place(v.decl, 120.0, 200.0, ui.OutlineText {}, mut laid)
+    assert laid.target[b].x == 75.0 && laid.target[b].y == 10.0
+    assert laid.target[c].x == 5.0 && laid.target[c].y == 32.0
+    assert laid.target[after].y == 67.0
+    ui.engine.place(v.decl, 150.0, 200.0, ui.OutlineText {}, mut laid)
+    assert laid.target[c].x == 105.0 && laid.target[c].y == 5.0
+    assert laid.target[after].y == 40.0
+    ui.engine.place(v.decl, 30.0, 200.0, ui.OutlineText {}, mut laid)
+    assert laid.target[b].x == 5.0 && laid.target[b].y == 32.0
+    assert laid.target[after].y == 84.0
+}
+
+test "cached wrapped rows distribute bounded fill within each line" {
+    let v = ui.View.new<Msg>(16u64, 100.0, 80.0)
+    let laid = ui.engine.Laid.new(16u64)
+    let draws = 0u64
+    for _ in 0..2 {
+        v.begin()
+        v.col_rev("root", 1u64, ui.Box.fill(), |mut v| {
+            draws += 1
+            v.wrap_row("items", ui.Box.row(4.0), 0.0, |mut v| {
+                v.col("a", ui.Box.fixed(100.0, 20.0), |mut _v| {})
+                let fill = ui.Box { min_w: 20.0, h: .Fixed { pt: 10.0 } }
+                v.col("b", fill.with_max(30.0, 0.0), |mut _v| {})
+                v.col("c", fill, |mut _v| {})
+            })
+        })
+        v.finish_build()
+        ui.engine.place(v.decl, 100.0, 80.0, ui.OutlineText {}, mut laid)
+        let items = ui.Id.root().child("root").child("items")
+        let b = laid.target[node_ix(v.decl, items.child("b"))]
+        let c = laid.target[node_ix(v.decl, items.child("c"))]
+        assert b.x == 0.0 && b.y == 20.0 && b.w == 30.0
+        assert c.x == 34.0 && c.y == 20.0 && c.w == 66.0
+    }
+    assert draws == 1u64
+}
+
 namespace ui.engine
 
 priv fn assert_outline_source(memo: HostMemo, expected: ui.OutlineText) {

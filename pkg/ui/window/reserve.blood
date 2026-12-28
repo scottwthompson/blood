@@ -75,6 +75,7 @@ pub fn reserve_decl(mut d: ui.engine.Decl, cap: u64) {
     grow_vec(mut d.end, cap)
     grow_vec(mut d.style, cap)
     grow_vec(mut d.justify, cap)
+    grow_vec(mut d.wrap_gap, cap)
     grow_vec(mut d.min_w, cap)
     grow_vec(mut d.max_w, cap)
     grow_vec(mut d.min_h, cap)

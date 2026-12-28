@@ -589,6 +589,7 @@ priv fn put_id_styled<Msg>(mut v: ui.View<Msg>, id: ui.Id, kind: ui.engine.Kind,
     v.decl.end.push((ix + 1).to_u32())
     v.decl.style.push(resolved)
     v.decl.justify.push(ui.Justify.Start)
+    v.decl.wrap_gap.push(.None)
     v.decl.min_w.push(0.0)
     v.decl.max_w.push(0.0)
     v.decl.min_h.push(0.0)
@@ -622,6 +623,7 @@ priv fn open_box_id<Msg>(mut v: ui.View<Msg>, id: ui.Id, kind: ui.engine.Kind, g
     v.decl.end.push((ix + 1).to_u32())
     v.decl.style.push(slot)
     v.decl.justify.push(b.justify)
+    v.decl.wrap_gap.push(.None)
     v.decl.min_w.push(ui.nonneg_f32(b.min_w))
     v.decl.max_w.push(ui.nonneg_f32(b.max_w))
     v.decl.min_h.push(ui.nonneg_f32(b.min_h))
@@ -684,6 +686,12 @@ pub fn View.open_stack_at<Msg>(mut v: ui.View<Msg>, name: str, ix: u64, b: ui.Bo
 pub fn View.open_row<Msg>(mut v: ui.View<Msg>, key: str, b: ui.Box) -> ui.Group {
     let id = scope_id(v).child(key)
     open_box_id(mut v, id, ui.engine.Kind.Row { align: b.align }, b.gap, b)
+}
+
+pub fn View.open_wrap_row<Msg>(mut v: ui.View<Msg>, key: str, b: ui.Box, line_gap: f32) -> ui.Group {
+    let group = v.open_row(key, b)
+    v.decl.wrap_gap[group.node.to_u64()] = .Some(ui.nonneg_f32(line_gap))
+    move group
 }
 
 /// Opens a row keyed by a byte slice without allocating a `str`. Close with `View.end`.
@@ -756,6 +764,13 @@ pub fn View.open_list<Msg>(mut v: ui.View<Msg>, key: str, b: ui.Box, at: ui.List
 @inline
 pub fn View.row<Msg>(mut v: ui.View<Msg>, key: str, b: ui.Box, body: |mut ui.View<Msg>| -> ()) {
     let g: ui.Group = v.open_row(key, b)
+    defer v.end(move g)
+    if !v.is_probe || ui.engine.probe_enter(v) { body(mut v) }
+}
+
+@inline
+pub fn View.wrap_row<Msg>(mut v: ui.View<Msg>, key: str, b: ui.Box, line_gap: f32, body: |mut ui.View<Msg>| -> ()) {
+    let g = v.open_wrap_row(key, b, line_gap)
     defer v.end(move g)
     if !v.is_probe || ui.engine.probe_enter(v) { body(mut v) }
 }
@@ -1103,7 +1118,7 @@ namespace ui.engine
 /// a child writer; leaves `styles` and `palette.buckets` empty and must never be read.
 priv fn decl_empty() -> ui.engine.Decl {
     ui.engine.Decl {
-        id: [], kind: [], w: [], h: [], gap: [], parent: [], end: [], style: []
+        id: [], kind: [], w: [], h: [], gap: [], wrap_gap: [], parent: [], end: [], style: []
         justify: [], min_w: [], max_w: [], min_h: [], max_h: [], snap: [], pad: []
         msg: [], text_at: [], text_len: [], font: [], bytes: []
         tracks: [], lists: [], shares: [], marks: [], slides: []
